@@ -35,6 +35,20 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress
 	}
 }
 
+static void readIntoMemory(std::ifstream& disk, const int page, char* memory)
+{
+	if (!disk.is_open())
+		throw std::logic_error("Stream must be opened.");
+
+	const auto offset = page * PAGE_SIZE_BYTE;
+	disk.seekg(offset, std::ios::beg);
+
+	if (disk.fail())
+		throw std::logic_error("Could not read disk from offset '" + std::to_string(offset) + "'.");
+
+	disk.read(memory, PAGE_SIZE_BYTE);
+}
+
 /// Cette fonction retourne la valeur du byte signé
 int fct_SignedByte(int page, int offset)
 {
@@ -42,8 +56,8 @@ int fct_SignedByte(int page, int offset)
 
 	unsigned int LENGTH = 1; // Le byte signé a une longueur de 1 byte
 
-	nomduFichier.seekg(...); // Trouver l'endroit correspondant au byte signé dans le fichier
-	nomduFichier.read(...); // Lire cet emplacement
+	//nomduFichier.seekg(...); // Trouver l'endroit correspondant au byte signé dans le fichier
+	//nomduFichier.read(...); // Lire cet emplacement
 
 	// Fermer le fichier
 
@@ -65,15 +79,17 @@ static unsigned createMask(const unsigned a, const unsigned b)
 int main()
 {
 	// Initialisation et déclarations
+	std::ifstream diskFile;
+	diskFile.open("resources/simuleDisque.bin");
 
 	// Mémoire physique
-	int memPhysique[256] = {};
+	char memPhysique[FRAME_COUNT][PAGE_SIZE_BYTE] = {};
 
 	// Adresses Physiques
 	int adressePhysique[1000] = {};
 
 	// Table de page
-	int tablePage[PAGE_SIZE_BYTE][2] = {};
+	int tablePage[PAGE_COUNT][2] = {};
 
 	// Adresses Logiques
 	std::vector<LogicalAddress> adresseLogique;
@@ -84,58 +100,40 @@ int main()
 	readLogicalAddresses(inputFile, adresseLogique);
 	inputFile.close();
 
-	// Traduire l'adresse physique en adresse logique
-	// 1. Traduire l'entier en bits
-
-	// Stocker les nombres binaires dans un vecteur
-	std::vector<int> bits_offset, bits_page; // Un vecteur pour les bits de page et un autre pour les bits d'offset
-
-	// Crééer un masque pour lire juste les bits 0 à 7 (offset)
-	unsigned r = 0;
-	r = createMask(0, 7);
-
-	// Créer un masque pour lire juste les bits 8 à 15 (page)
-	unsigned r2 = 0;
-	r2 = createMask(8, 15);
-
-	// Boucler sur les 1000 adresses
-	for (int i = 0; i < adresseLogique.size(); i++)
-	{
-		// Traduire en bits, EXEMPLE
-		std::bitset<16> A = adresseLogique[i];
-		// EXEMPLE DE SYNTAXE POUR UTILISER LE MASQUE
-		result = r & A;
-
-
-		// ETC...
-
-		// Vecteurs de page et d'offset
-
-		bits_page.push_back(std::stoi(..., nullptr, 2));
-		bits_offset.push_back(std::stoi(..., nullptr, 2));
-	}
-
-
 	// Table de pages
 	// Une adresse à la fois, vérifier si elle est dans la table de page
-
-	for (int i = 0; i < bits_page.size(); i++)
+	int counter = 0;
+	for (auto [page, offset] : adresseLogique)
 	{
-		if (tablePage[bits_page[i]][1] != 1)
-		{
-			std::cout << "Page non-chargée dans la table" << std::endl;
-			// Charger la page 
-		}
+		auto& entry = tablePage[page];
+
+		// If already loaded, skip
+		if (entry[1] == true)
+			continue;
+
+		std::cout << "Page '" << page << "' non-chargée dans la table." << std::endl;
+
+		// Charger la page 
+		readIntoMemory(
+			diskFile,
+			page,
+			memPhysique[counter]
+		);
+
+		entry[0] = counter;
+		entry[1] = true;
+
+		counter++;
 	}
 
 
 	// Calcul de l'adresse physique
-	for (int i = 0; i < bits_page.size(); i++)
+	for (auto [page, offset] : adresseLogique)
 	{
-		// Construire en bits et traduire en décimal
+		const auto frame_index = tablePage[page][0];
+		const auto value = memPhysique[frame_index][offset];
 
-		// Obtenir la valeur du byte signé
-		... = fct_SignedByte(bits_page[i], bits_offset[i]);
+		std::cout << std::to_string(value) << std::endl;
 	}
 
 
