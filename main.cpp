@@ -1,10 +1,23 @@
 #include <bitset>
+#include <fstream>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <vector>
 
 #define PAGE_SIZE_BYTE 256
+
+/// Reads the 32-bits logical addresses from the file
+static void readLogicalAddresses(std::ifstream& file, std::vector<int>& addresses)
+{
+	if (!file.is_open())
+		throw std::logic_error("Stream must be opened.");
+
+	for (std::string line; std::getline(file, line);)
+	{
+		const auto address = std::stoi(line);
+		addresses.push_back(address);
+	}
+}
 
 /// Cette fonction retourne la valeur du byte signé
 int fct_SignedByte(int page, int offset)
@@ -36,13 +49,24 @@ static unsigned createMask(const unsigned a, const unsigned b)
 int main()
 {
 	// Initialisation et déclarations
-	int memPhysique[256] = {}; // Mémoire physique
-	int adressePhysique[1000] = {}; // Adresses Physiques
-	int tablePage[256][2] = {}; // Table de page
-	std::vector<int> adresseLogique; // Adresses Logiques
+
+	// Mémoire physique
+	int memPhysique[256] = {};
+
+	// Adresses Physiques
+	int adressePhysique[1000] = {};
+
+	// Table de page
+	int tablePage[PAGE_SIZE_BYTE][2] = {};
+
+	// Adresses Logiques
+	std::vector<int> adresseLogique;
 
 	// Lire le fichier d'adresses à traduire
-
+	std::ifstream inputFile;
+	inputFile.open("resources/addresses.txt");
+	readLogicalAddresses(inputFile, adresseLogique);
+	inputFile.close();
 
 	// Traduire l'adresse physique en adresse logique
 	// 1. Traduire l'entier en bits
