@@ -8,6 +8,9 @@
 #define PAGE_COUNT FRAME_COUNT
 #define PAGE_SIZE_BYTE 256
 
+typedef char Memory[FRAME_COUNT][PAGE_SIZE_BYTE];
+typedef int PageTable[PAGE_COUNT][2];
+
 namespace
 {
 	/// Structure representing a logical address
@@ -83,13 +86,13 @@ int main()
 	diskFile.open("resources/simuleDisque.bin");
 
 	// Mémoire physique
-	char memPhysique[FRAME_COUNT][PAGE_SIZE_BYTE] = {};
+	Memory memPhysique = {};
 
 	// Adresses Physiques
 	int adressePhysique[1000] = {};
 
 	// Table de page
-	int tablePage[PAGE_COUNT][2] = {};
+	PageTable tablePage = {};
 
 	// Adresses Logiques
 	std::vector<LogicalAddress> adresseLogique;
