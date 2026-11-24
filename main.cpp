@@ -38,33 +38,29 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress
 	}
 }
 
-static void readIntoMemory(std::ifstream& disk, const int page, char* memory)
+/// Reads the given page from the disk and writes the data in the given memory
+static void readIntoMemory(std::ifstream& disk, const int page, const int page_size, char* memory)
 {
 	if (!disk.is_open())
 		throw std::logic_error("Stream must be opened.");
 
-	const auto offset = page * PAGE_SIZE_BYTE;
+	const auto offset = page * page_size;
 	disk.seekg(offset, std::ios::beg);
 
 	if (disk.fail())
 		throw std::logic_error("Could not read disk from offset '" + std::to_string(offset) + "'.");
 
-	disk.read(memory, PAGE_SIZE_BYTE);
+	disk.read(memory, page_size);
 }
 
-/// Cette fonction retourne la valeur du byte signé
-int fct_SignedByte(int page, int offset)
+/// Reads the value at the given logical address
+static char readValue(const Memory& memory, const PageTable& pageTable, const LogicalAddress& address)
 {
-	// Ouvrir le fichier binaire
+	const auto [page, offset] = address;
+	const auto frame_index = pageTable[page][0];
+	const auto value = memory[frame_index][offset];
 
-	unsigned int LENGTH = 1; // Le byte signé a une longueur de 1 byte
-
-	//nomduFichier.seekg(...); // Trouver l'endroit correspondant au byte signé dans le fichier
-	//nomduFichier.read(...); // Lire cet emplacement
-
-	// Fermer le fichier
-
-	// Retourner la valeur du byte signé
+	return value;
 }
 
 // NE PAS MODIFIER ET UTILISER TEL QUEL DANS LE MAIN
@@ -120,6 +116,7 @@ int main()
 		readIntoMemory(
 			diskFile,
 			page,
+			PAGE_SIZE_BYTE,
 			memPhysique[counter]
 		);
 
@@ -131,10 +128,13 @@ int main()
 
 
 	// Calcul de l'adresse physique
-	for (auto [page, offset] : adresseLogique)
+	for (auto address : adresseLogique)
 	{
-		const auto frame_index = tablePage[page][0];
-		const auto value = memPhysique[frame_index][offset];
+		const auto value = readValue(
+			memPhysique,
+			tablePage,
+			address
+		);
 
 		std::cout << std::to_string(value) << std::endl;
 	}
