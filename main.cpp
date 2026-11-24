@@ -4,10 +4,22 @@
 #include <string>
 #include <vector>
 
+#define FRAME_COUNT 256
+#define PAGE_COUNT FRAME_COUNT
 #define PAGE_SIZE_BYTE 256
 
+namespace
+{
+	/// Structure representing a logical address
+	struct LogicalAddress
+	{
+		int16_t page;
+		int16_t offset;
+	};
+}
+
 /// Reads the 32-bits logical addresses from the file
-static void readLogicalAddresses(std::ifstream& file, std::vector<int>& addresses)
+static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress>& addresses)
 {
 	if (!file.is_open())
 		throw std::logic_error("Stream must be opened.");
@@ -15,7 +27,11 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<int>& addresse
 	for (std::string line; std::getline(file, line);)
 	{
 		const auto address = std::stoi(line);
-		addresses.push_back(address);
+
+		const auto page = (address >> 8) & 0xFF;
+		const auto offset = address & 0xFF;
+
+		addresses.emplace_back(page, offset);
 	}
 }
 
@@ -60,9 +76,9 @@ int main()
 	int tablePage[PAGE_SIZE_BYTE][2] = {};
 
 	// Adresses Logiques
-	std::vector<int> adresseLogique;
+	std::vector<LogicalAddress> adresseLogique;
 
-	// Lire le fichier d'adresses à traduire
+	// Lire le fichier d'adresses
 	std::ifstream inputFile;
 	inputFile.open("resources/addresses.txt");
 	readLogicalAddresses(inputFile, adresseLogique);
