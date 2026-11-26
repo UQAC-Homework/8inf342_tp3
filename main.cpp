@@ -112,7 +112,7 @@ int main()
 		if (entry[1] == true)
 			continue;
 
-		std::cout << "Page '" << page << "' non-chargée dans la table." << std::endl;
+		std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
 
 		// Charger la page 
 		readIntoMemory(
