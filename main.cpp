@@ -5,10 +5,12 @@
 #include <vector>
 
 #define FRAME_COUNT 256
-#define PAGE_COUNT FRAME_COUNT
-#define PAGE_SIZE_BYTE 256
+#define FRAME_SIZE_BYTE 256
 
-typedef char Memory[FRAME_COUNT][PAGE_SIZE_BYTE];
+#define PAGE_COUNT FRAME_COUNT
+#define PAGE_SIZE_BYTE FRAME_SIZE_BYTE
+
+typedef char Memory[FRAME_COUNT][FRAME_SIZE_BYTE];
 typedef int PageTable[PAGE_COUNT][2];
 
 namespace
