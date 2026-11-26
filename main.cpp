@@ -18,8 +18,8 @@ namespace
 	/// Structure representing a logical address
 	struct LogicalAddress
 	{
-		int16_t page;
-		int16_t offset;
+		unsigned char page;
+		unsigned char offset;
 	};
 }
 
