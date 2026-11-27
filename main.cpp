@@ -78,6 +78,10 @@ namespace
 
 		std::ifstream& _disk;
 
+		size_t _referenceCount = 0;
+		size_t _bufferCatchCount = 0;
+		size_t _pageFaultCount = 0;
+
 		/// Adds an entry to the buffer between the given page and the given frame
 		void addToBuffer(const PageIndex page, const FrameIndex frame)
 		{
@@ -116,12 +120,16 @@ namespace
 		/// Gets the frame index of the given page or loads it if not found
 		int getOrLoadPage(const PageIndex page)
 		{
+			_referenceCount++;
+
 			// if loaded in TLB, skip
 			const auto frame = getFromBuffer(page);
 
 			if (frame.has_value())
+			{
+				_bufferCatchCount++;
 				return frame.value();
-
+			}
 
 			auto& entry = _pageTable[page];
 
@@ -130,6 +138,7 @@ namespace
 				return entry[0];
 
 			std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
+			_pageFaultCount++;
 
 			const auto index = _frameCounter;
 			_frameCounter++;
@@ -174,6 +183,24 @@ namespace
 			const auto frame = getOrLoadPage(address.page);
 
 			return frame * FRAME_SIZE_BYTE + address.offset;
+		}
+
+		/// Gets the rate of page fault between 0 and 1
+		[[nodiscard]] double getPageFaultRate() const
+		{
+			if (_referenceCount == 0)
+				return 0;
+
+			return static_cast<double>(_pageFaultCount) / static_cast<double>(_referenceCount);
+		}
+
+		/// Gets the rate of buffer catch between 0 and 1
+		[[nodiscard]] double getBufferCatchRate() const
+		{
+			if (_referenceCount == 0)
+				return 0;
+
+			return static_cast<double>(_bufferCatchCount) / static_cast<double>(_referenceCount);
 		}
 	};
 }
@@ -230,9 +257,8 @@ int main()
 
 	outputFile.close();
 
-
-	// Ecrire le fichier de sortie
-
+	std::cout << "Page Fault Rate: " << std::to_string(manager.getPageFaultRate() * 100) << "%" << std::endl;
+	std::cout << "Succès TLB: " << std::to_string(manager.getBufferCatchRate() * 100) << "%" << std::endl;
 
 	return 0;
 }
