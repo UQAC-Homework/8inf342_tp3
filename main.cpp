@@ -41,18 +41,18 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress
 }
 
 /// Reads the given page from the disk and writes the data in the given memory
-static void readIntoMemory(std::ifstream& disk, const int page, const int page_size, char* memory)
+static void readIntoMemory(std::ifstream& disk, const int page, char* memory)
 {
 	if (!disk.is_open())
 		throw std::logic_error("Stream must be opened.");
 
-	const auto offset = page * page_size;
+	const auto offset = page * PAGE_SIZE_BYTE;
 	disk.seekg(offset, std::ios::beg);
 
 	if (disk.fail())
 		throw std::logic_error("Could not read disk from offset '" + std::to_string(offset) + "'.");
 
-	disk.read(memory, page_size);
+	disk.read(memory, FRAME_SIZE_BYTE);
 }
 
 /// Reads the value at the given logical address
@@ -118,7 +118,6 @@ int main()
 		readIntoMemory(
 			diskFile,
 			page,
-			PAGE_SIZE_BYTE,
 			memPhysique[counter]
 		);
 
