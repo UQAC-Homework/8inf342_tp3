@@ -1,7 +1,10 @@
 #include <bitset>
 #include <fstream>
 #include <iostream>
+#include <list>
+#include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #define FRAME_COUNT 256
@@ -9,6 +12,8 @@
 
 #define PAGE_COUNT FRAME_COUNT
 #define PAGE_SIZE_BYTE FRAME_SIZE_BYTE
+
+#define BUFFER_COUNT 16
 
 typedef unsigned char PageIndex;
 typedef unsigned char FrameIndex;
@@ -43,15 +48,56 @@ namespace
 		int _pageTable[PAGE_COUNT][2] = {};
 		FrameIndex _frameCounter = 0;
 
+		std::list<std::tuple<PageIndex, FrameIndex>> _buffer = {};
+
 		char* _memory;
 		const size_t _memorySize;
 
 		std::ifstream& _disk;
 
+		/// Adds an entry to the buffer between the given page and the given frame
+		void addToBuffer(const PageIndex page, const FrameIndex frame)
+		{
+			for (auto i = BUFFER_COUNT; i < _buffer.size(); ++i)
+				_buffer.pop_back();
+
+			_buffer.emplace_back(page, frame);
+		}
+
+		/// Gets the frame of the given page
+		std::optional<FrameIndex> getFromBuffer(const PageIndex page)
+		{
+			auto it = _buffer.begin();
+
+			while (it != _buffer.end())
+			{
+				const auto current_page = get<0>(*it);
+
+				if (current_page != page)
+				{
+					++it;
+					continue;
+				}
+
+				const auto frame = get<1>(*it);
+
+				_buffer.erase(it);
+				addToBuffer(frame, page);
+
+				return frame;
+			}
+
+			return std::nullopt;
+		}
+
 		/// Gets the frame index of the given page or loads it if not found
 		int getOrLoadPage(const PageIndex page)
 		{
 			// if loaded in TLB, skip
+			const auto frame = getFromBuffer(page);
+
+			if (frame.has_value())
+				return frame.value();
 
 
 			auto& entry = _pageTable[page];
@@ -79,6 +125,8 @@ namespace
 
 			entry[0] = index;
 			entry[1] = true;
+
+			addToBuffer(page, index);
 
 			return entry[0];
 		}
