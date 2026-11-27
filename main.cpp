@@ -40,6 +40,22 @@ namespace
 	{
 		unsigned char page;
 		unsigned char offset;
+		/// Reads the 32-bits logical addresses from the file
+		static void read(std::ifstream& file, std::vector<LogicalAddress>& addresses)
+		{
+			if (!file.is_open())
+				throw std::logic_error("Stream must be opened.");
+
+			for (std::string line; std::getline(file, line);)
+			{
+				const auto address = std::stoi(line);
+
+				const auto page = (address >> 8) & 0xFF;
+				const auto offset = address & 0xFF;
+
+				addresses.emplace_back(page, offset);
+			}
+		}
 	};
 
 	/// Class responsible to manage memory
@@ -145,31 +161,14 @@ namespace
 			getOrLoadPage(address.page);
 		}
 
-		/// Gets the physical address of the given logical address
-		int getPhysical(const LogicalAddress& address)
+		/// Gets the memory offset of the given logical address
+		int getMemoryOffset(const LogicalAddress& address)
 		{
 			const auto frame = getOrLoadPage(address.page);
 
 			return frame * FRAME_SIZE_BYTE + address.offset;
 		}
 	};
-}
-
-/// Reads the 32-bits logical addresses from the file
-static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress>& addresses)
-{
-	if (!file.is_open())
-		throw std::logic_error("Stream must be opened.");
-
-	for (std::string line; std::getline(file, line);)
-	{
-		const auto address = std::stoi(line);
-
-		const auto page = (address >> 8) & 0xFF;
-		const auto offset = address & 0xFF;
-
-		addresses.emplace_back(page, offset);
-	}
 }
 
 int main()
@@ -193,7 +192,7 @@ int main()
 	// Lire le fichier d'adresses
 	std::ifstream inputFile;
 	inputFile.open("resources/addresses.txt");
-	readLogicalAddresses(inputFile, adresseLogique);
+	LogicalAddress::read(inputFile, adresseLogique);
 	inputFile.close();
 
 	// Table de pages
@@ -202,7 +201,6 @@ int main()
 	{
 		manager.loadPage(address);
 	}
-
 
 	// Calcul de l'adresse physique
 	for (auto address : adresseLogique)
