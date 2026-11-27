@@ -10,9 +10,6 @@
 #define PAGE_COUNT FRAME_COUNT
 #define PAGE_SIZE_BYTE FRAME_SIZE_BYTE
 
-typedef char Memory[FRAME_COUNT][FRAME_SIZE_BYTE];
-typedef int PageTable[PAGE_COUNT][2];
-
 typedef unsigned char PageIndex;
 typedef unsigned char FrameIndex;
 
@@ -46,7 +43,9 @@ namespace
 		int _pageTable[PAGE_COUNT][2] = {};
 		FrameIndex _frameCounter = 0;
 
-		Memory& _memory;
+		char* _memory;
+		const size_t _memorySize;
+
 		std::ifstream& _disk;
 
 		/// Gets the frame index of the given page or loads it if not found
@@ -63,23 +62,32 @@ namespace
 
 			std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
 
+			const auto index = _frameCounter;
+			_frameCounter++;
+
 			// Load page into frame
+			const auto offset = index * FRAME_SIZE_BYTE;
+
+			if (offset >= _memorySize)
+				throw std::out_of_range("Attempting to read outside of the allowed range.");
+
 			readIntoMemory(
 				_disk,
 				page,
-				_memory[_frameCounter]
+				_memory + offset
 			);
 
-			entry[0] = _frameCounter;
+			entry[0] = index;
 			entry[1] = true;
-
-			_frameCounter++;
 
 			return entry[0];
 		}
 
 	public:
-		explicit MemoryManager(Memory& memory, std::ifstream& disk) : _memory(memory), _disk(disk)
+		explicit MemoryManager(char* memory, const size_t size, std::ifstream& disk) :
+			_memory(memory),
+			_memorySize(size),
+			_disk(disk)
 		{
 		}
 
@@ -116,28 +124,6 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress
 	}
 }
 
-/// Reads the value at the given logical address
-static char readValue(const Memory& memory, const PageTable& pageTable, const LogicalAddress& address)
-{
-	const auto [page, offset] = address;
-	const auto frame_index = pageTable[page][0];
-	const auto value = memory[frame_index][offset];
-
-	return value;
-}
-
-// NE PAS MODIFIER ET UTILISER TEL QUEL DANS LE MAIN
-/// Cette fonction créé un masque afin de lire les bits nécessaires.
-static unsigned createMask(const unsigned a, const unsigned b)
-{
-	unsigned r = 0;
-
-	for (unsigned i = a; i <= b; i++)
-		r |= 1 << i;
-
-	return r;
-}
-
 int main()
 {
 	// Initialisation et déclarations
@@ -145,15 +131,13 @@ int main()
 	diskFile.open("resources/simuleDisque.bin");
 
 	// Mémoire physique
-	Memory memPhysique = {};
+	char memPhysique[FRAME_COUNT * FRAME_SIZE_BYTE] = {};
 
-	// Adresses Physiques
-	int adressePhysique[1000] = {};
-
-	MemoryManager manager(memPhysique, diskFile);
-
-	// Table de page
-	PageTable tablePage = {};
+	MemoryManager manager(
+		memPhysique,
+		sizeof(memPhysique),
+		diskFile
+	);
 
 	// Adresses Logiques
 	std::vector<LogicalAddress> adresseLogique;
@@ -176,7 +160,7 @@ int main()
 	for (auto address : adresseLogique)
 	{
 		const auto physical_address = manager.getPhysical(address);
-		const auto value = memPhysique[physical_address / FRAME_SIZE_BYTE][physical_address % FRAME_SIZE_BYTE];
+		const auto value = memPhysique[physical_address];
 
 		std::cout << std::to_string(value) << std::endl;
 	}
