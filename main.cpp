@@ -13,13 +13,89 @@
 typedef char Memory[FRAME_COUNT][FRAME_SIZE_BYTE];
 typedef int PageTable[PAGE_COUNT][2];
 
+typedef unsigned char PageIndex;
+typedef unsigned char FrameIndex;
+
 namespace
 {
+	/// Reads the given page from the disk and writes the data in the given memory
+	void readIntoMemory(std::ifstream& disk, const int page, char* memory)
+	{
+		if (!disk.is_open())
+			throw std::logic_error("Stream must be opened.");
+
+		const auto offset = page * PAGE_SIZE_BYTE;
+		disk.seekg(offset, std::ios::beg);
+
+		if (disk.fail())
+			throw std::logic_error("Could not read disk from offset '" + std::to_string(offset) + "'.");
+
+		disk.read(memory, FRAME_SIZE_BYTE);
+	}
+
 	/// Structure representing a logical address
 	struct LogicalAddress
 	{
 		unsigned char page;
 		unsigned char offset;
+	};
+
+	/// Class responsible to manage memory
+	class MemoryManager
+	{
+		int _pageTable[PAGE_COUNT][2] = {};
+		FrameIndex _frameCounter = 0;
+
+		Memory& _memory;
+		std::ifstream& _disk;
+
+		/// Gets the frame index of the given page or loads it if not found
+		int getOrLoadPage(const PageIndex page)
+		{
+			// if loaded in TLB, skip
+
+
+			auto& entry = _pageTable[page];
+
+			// If already loaded, skip
+			if (entry[1] == true)
+				return entry[0];
+
+			std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
+
+			// Load page into frame
+			readIntoMemory(
+				_disk,
+				page,
+				_memory[_frameCounter]
+			);
+
+			entry[0] = _frameCounter;
+			entry[1] = true;
+
+			_frameCounter++;
+
+			return entry[0];
+		}
+
+	public:
+		explicit MemoryManager(Memory& memory, std::ifstream& disk) : _memory(memory), _disk(disk)
+		{
+		}
+
+		/// Loads the page of the given logical address
+		void loadPage(const LogicalAddress& address)
+		{
+			getOrLoadPage(address.page);
+		}
+
+		/// Gets the physical address of the given logical address
+		int getPhysical(const LogicalAddress& address)
+		{
+			const auto frame = getOrLoadPage(address.page);
+
+			return frame * FRAME_SIZE_BYTE + address.offset;
+		}
 	};
 }
 
@@ -38,21 +114,6 @@ static void readLogicalAddresses(std::ifstream& file, std::vector<LogicalAddress
 
 		addresses.emplace_back(page, offset);
 	}
-}
-
-/// Reads the given page from the disk and writes the data in the given memory
-static void readIntoMemory(std::ifstream& disk, const int page, char* memory)
-{
-	if (!disk.is_open())
-		throw std::logic_error("Stream must be opened.");
-
-	const auto offset = page * PAGE_SIZE_BYTE;
-	disk.seekg(offset, std::ios::beg);
-
-	if (disk.fail())
-		throw std::logic_error("Could not read disk from offset '" + std::to_string(offset) + "'.");
-
-	disk.read(memory, FRAME_SIZE_BYTE);
 }
 
 /// Reads the value at the given logical address
@@ -89,6 +150,8 @@ int main()
 	// Adresses Physiques
 	int adressePhysique[1000] = {};
 
+	MemoryManager manager(memPhysique, diskFile);
+
 	// Table de page
 	PageTable tablePage = {};
 
@@ -103,39 +166,17 @@ int main()
 
 	// Table de pages
 	// Une adresse à la fois, vérifier si elle est dans la table de page
-	int counter = 0;
-	for (auto [page, offset] : adresseLogique)
+	for (const auto& address : adresseLogique)
 	{
-		auto& entry = tablePage[page];
-
-		// If already loaded, skip
-		if (entry[1] == true)
-			continue;
-
-		std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
-
-		// Charger la page 
-		readIntoMemory(
-			diskFile,
-			page,
-			memPhysique[counter]
-		);
-
-		entry[0] = counter;
-		entry[1] = true;
-
-		counter++;
+		manager.loadPage(address);
 	}
 
 
 	// Calcul de l'adresse physique
 	for (auto address : adresseLogique)
 	{
-		const auto value = readValue(
-			memPhysique,
-			tablePage,
-			address
-		);
+		const auto physical_address = manager.getPhysical(address);
+		const auto value = memPhysique[physical_address / FRAME_SIZE_BYTE][physical_address % FRAME_SIZE_BYTE];
 
 		std::cout << std::to_string(value) << std::endl;
 	}
