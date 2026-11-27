@@ -40,6 +40,13 @@ namespace
 	{
 		unsigned char page;
 		unsigned char offset;
+
+		/// Gets the 32-bits logical address
+		[[nodiscard]] int get() const
+		{
+			return page << 8 | offset;
+		}
+
 		/// Reads the 32-bits logical addresses from the file
 		static void read(std::ifstream& file, std::vector<LogicalAddress>& addresses)
 		{
@@ -203,13 +210,25 @@ int main()
 	}
 
 	// Calcul de l'adresse physique
+	std::ofstream outputFile;
+	outputFile.open("sortie.txt");
+
 	for (auto address : adresseLogique)
 	{
-		const auto physical_address = manager.getPhysical(address);
-		const auto value = memPhysique[physical_address];
+		const auto offset = manager.getMemoryOffset(address);
+		const auto value = memPhysique[offset];
 
-		std::cout << std::to_string(value) << std::endl;
+		const auto virtualAddress = address.get();
+
+		outputFile
+			<< "Virtuelle : " << std::to_string(virtualAddress)
+			<< "\t\tPhysique : " << std::to_string(offset)
+			<< "\t\tValeur dec :" << std::to_string(value)
+			<< "\t\tValeur bin :" << std::bitset<8>(value).to_string()
+			<< std::endl;
 	}
+
+	outputFile.close();
 
 
 	// Ecrire le fichier de sortie
