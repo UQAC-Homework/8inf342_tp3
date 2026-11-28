@@ -41,6 +41,12 @@ namespace
 		unsigned char page;
 		unsigned char offset;
 
+		explicit LogicalAddress(const int value)
+		{
+			page = (value >> 8) & 0xFF;
+			offset = value & 0xFF;
+		}
+
 		/// Gets the 32-bits logical address
 		[[nodiscard]] int get() const
 		{
@@ -57,10 +63,7 @@ namespace
 			{
 				const auto address = std::stoi(line);
 
-				const auto page = (address >> 8) & 0xFF;
-				const auto offset = address & 0xFF;
-
-				addresses.emplace_back(page, offset);
+				addresses.emplace_back(address);
 			}
 		}
 	};
@@ -250,8 +253,8 @@ int main()
 		outputFile
 			<< "Virtuelle : " << std::to_string(virtualAddress)
 			<< "\t\tPhysique : " << std::to_string(offset)
-			<< "\t\tValeur dec :" << std::to_string(value)
-			<< "\t\tValeur bin :" << std::bitset<8>(value).to_string()
+			<< "\t\tValeur dec : " << std::to_string(value)
+			<< "\t\tValeur bin : " << std::bitset<8>(value).to_string()
 			<< std::endl;
 	}
 
