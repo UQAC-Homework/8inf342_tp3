@@ -120,8 +120,29 @@ namespace
 			return std::nullopt;
 		}
 
+		/// Loads the given page into a frame
+		FrameIndex loadPage(const PageIndex page)
+		{
+			const auto index = _frameCounter;
+			_frameCounter++;
+
+			// Load page into frame
+			const auto offset = index * FRAME_SIZE_BYTE;
+
+			if (offset >= _memorySize)
+				throw std::out_of_range("Attempting to read outside of the allowed range.");
+
+			readIntoMemory(
+				_disk,
+				page,
+				_memory + offset
+			);
+
+			return index;
+		}
+
 		/// Gets the frame index of the given page or loads it if not found
-		int getOrLoadPage(const PageIndex page)
+		FrameIndex getOrLoadPage(const PageIndex page)
 		{
 			_referenceCount++;
 
@@ -143,20 +164,7 @@ namespace
 			std::cout << "Page '" << std::to_string(page) << "' non-chargée dans la table." << std::endl;
 			_pageFaultCount++;
 
-			const auto index = _frameCounter;
-			_frameCounter++;
-
-			// Load page into frame
-			const auto offset = index * FRAME_SIZE_BYTE;
-
-			if (offset >= _memorySize)
-				throw std::out_of_range("Attempting to read outside of the allowed range.");
-
-			readIntoMemory(
-				_disk,
-				page,
-				_memory + offset
-			);
+			const auto index = loadPage(page);
 
 			entry[0] = index;
 			entry[1] = true;
