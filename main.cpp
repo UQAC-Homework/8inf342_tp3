@@ -120,8 +120,8 @@ namespace
 			return std::nullopt;
 		}
 
-		/// Gets the frame index of the given page or loads it if not found
-		int getOrLoadPage(const PageIndex page)
+		/// Gets the frame index of the given page
+		int getPage(const PageIndex page)
 		{
 			_referenceCount++;
 
@@ -146,18 +146,6 @@ namespace
 			const auto index = _frameCounter;
 			_frameCounter++;
 
-			// Load page into frame
-			const auto offset = index * FRAME_SIZE_BYTE;
-
-			if (offset >= _memorySize)
-				throw std::out_of_range("Attempting to read outside of the allowed range.");
-
-			readIntoMemory(
-				_disk,
-				page,
-				_memory + offset
-			);
-
 			entry[0] = index;
 			entry[1] = true;
 
@@ -177,13 +165,25 @@ namespace
 		/// Loads the page of the given logical address
 		void loadPage(const LogicalAddress& address)
 		{
-			getOrLoadPage(address.page);
+			const auto index = getPage(address.page);
+
+			// Load page into frame
+			const auto offset = index * FRAME_SIZE_BYTE;
+
+			if (offset >= _memorySize)
+				throw std::out_of_range("Attempting to read outside of the allowed range.");
+
+			readIntoMemory(
+				_disk,
+				address.page,
+				_memory + offset
+			);
 		}
 
 		/// Gets the memory offset of the given logical address
 		int getMemoryOffset(const LogicalAddress& address)
 		{
-			const auto frame = getOrLoadPage(address.page);
+			const auto frame = getPage(address.page);
 
 			return frame * FRAME_SIZE_BYTE + address.offset;
 		}
