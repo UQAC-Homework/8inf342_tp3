@@ -112,7 +112,7 @@ namespace
 				const auto frame = get<1>(*it);
 
 				_buffer.erase(it);
-				addToBuffer(frame, page);
+				addToBuffer(page, frame);
 
 				return frame;
 			}
